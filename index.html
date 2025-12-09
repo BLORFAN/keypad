@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Générateur .ino : Keypad + Servo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background: #1e88e5;
+            color: white;
+            padding: 15px 20px;
+            text-align: center;
+        }
+        main {
+            max-width: 1000px;
+            margin: 20px auto 60px auto;
+            background: white;
+            padding: 20px 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        h1 {
+            margin-top: 0;
+            font-size: 1.6em;
+        }
+        label {
+            font-weight: bold;
+            display: block;
+            margin-top: 15px;
+        }
+        select, input[type="text"], textarea {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            box-sizing: border-box;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            font-family: Consolas, "Courier New", monospace;
+        }
+        textarea {
+            min-height: 150px;
+            resize: vertical;
+        }
+        .buttons {
+            margin-top: 20px;
+        }
+        button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        #btnGenerate {
+            background: #1e88e5;
+            color: white;
+        }
+        #btnDownload {
+            background: #43a047;
+            color: white;
+        }
+        #btnClear {
+            background: #e53935;
+            color: white;
+        }
+        #generatedCode {
+            margin-top: 15px;
+            min-height: 250px;
+        }
+        footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #222;
+            color: #eee;
+            text-align: center;
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>Générateur de code .ino : Keypad + Servo</h1>
+    <p>Entrées : Carte, code keypad (utilisant la touche stockée), broche du servo – Sortie : code .ino complet</p>
+</header>
+
+<main>
+    <h2>Entrées</h2>
+
+    <!-- 1- La carte -->
+    <label for="boardSelect">1 - Carte (plateforme) :</label>
+    <select id="boardSelect">
+        <option value="arduino">1 - Arduino</option>
+        <option value="esp32">2 - ESP32</option>
+        <option value="microbit">3 - micro:bit</option>
+    </select>
+
+    <!-- 2- Code keypad + servo -->
+    <label for="keypadCodeInput">
+        2 - Code keypad (utilisant la touche stockée dans <code>key</code>)<br>
+        <span style="font-weight: normal;">
+            La variable <code>char key</code> est déjà créée et contient la touche appuyée.<br>
+            Votre code sera placé dans : <code>if (key != NO_KEY) { ... }</code><br>
+            Vous pouvez utiliser <code>key</code> et l'objet <code>myServo</code>.<br>
+            Exemple : <code>if (key == 'A') { myServo.write(90); }</code>
+        </span>
+    </label>
+    <textarea id="keypadCodeInput" placeholder="Écrivez ici le code qui utilise 'key' et 'myServo' (corps de la condition if(key != NO_KEY))"></textarea>
+
+    <!-- 3- Broche du servo -->
+    <label for="pinInput">3 - Broche (pin) où le servo est connecté :</label>
+    <input type="text" id="pinInput" placeholder="Exemples : 9, 10, 5, 18, P0...">
+
+    <div class="buttons">
+        <button id="btnGenerate">Générer le code .ino</button>
+        <button id="btnDownload">Télécharger le code (.ino)</button>
+        <button id="btnClear">Effacer</button>
+    </div>
+
+    <h2>Code .ino généré</h2>
+    <textarea id="generatedCode" readonly placeholder="Le code .ino généré apparaîtra ici..."></textarea>
+</main>
+
+<footer>
+    Dr.A.BLORFAN &nbsp;&nbsp; 2013-2025
+</footer>
+
+<script>
+    function generateCode() {
+        const board = document.getElementById("boardSelect").value;
+        const pin = document.getElementById("pinInput").value.trim();
+        const keypadUserCode = document.getElementById("keypadCodeInput").value;
+
+        if (!keypadUserCode.trim()) {
+            alert("Veuillez saisir le code utilisant la variable 'key' (logique keypad + servo).");
+            return;
+        }
+
+        if (!pin) {
+            alert("Veuillez saisir la broche (pin) du servo.");
+            return;
+        }
+
+        let code = "";
+        let boardComment = "";
+
+        // --- ENTÊTE SELON LA CARTE ---
+        if (board === "arduino") {
+            boardComment = "Arduino (UNO, Nano, Mega, etc.)";
+            code += "// --- Code généré pour " + boardComment + " ---\n";
+            code += "#include <Keypad.h>\n";
+            code += "#include <Servo.h>\n\n";
+        } else if (board === "esp32") {
+            boardComment = "ESP32";
+            code += "// --- Code généré pour " + boardComment + " ---\n";
+            code += "#include <Keypad.h>\n";
+            code += "#include <ESP32Servo.h>\n\n";
+        } else if (board === "microbit") {
+            boardComment = "micro:bit (mode Arduino C++)";
+            code += "// --- Code généré pour " + boardComment + " ---\n";
+            code += "#include <Keypad.h>\n";
+            code += "#include <Servo.h>\n\n";
+        }
+
+        // --- CONFIGURATION PAR DÉFAUT DU CLAVIER 4x4 ---
+        code += "// Configuration par défaut : keypad 4x4\n";
+        code += "const byte ROWS = 4; // 4 lignes\n";
+        code += "const byte COLS = 4; // 4 colonnes\n\n";
+        code += "char keys[ROWS][COLS] = {\n";
+        code += "  {'1','2','3','A'},\n";
+        code += "  {'4','5','6','B'},\n";
+        code += "  {'7','8','9','C'},\n";
+        code += "  {'*','0','#','D'}\n";
+        code += "};\n\n";
+        code += "// À adapter selon votre câblage réel :\n";
+        code += "byte rowPins[ROWS] = {2, 3, 4, 5};   // Lignes connectées aux pins 2,3,4,5\n";
+        code += "byte colPins[COLS] = {6, 7, 8, 9};   // Colonnes connectées aux pins 6,7,8,9\n\n";
+        code += "Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);\n\n";
+        code += "Servo myServo;\n\n";
+
+        // --- SETUP ---
+        code += "void setup() {\n";
+        code += "  // Attacher le servo sur la broche choisie\n";
+        code += "  myServo.attach(" + pin + ");\n";
+        code += "  // (Optionnel) Position initiale du servo\n";
+        code += "  // myServo.write(0);\n";
+        code += "}\n\n";
+
+        // --- LOOP AVEC LECTURE ET STOCKAGE DE LA TOUCHE DANS 'key' ---
+        code += "void loop() {\n";
+        code += "  // Lecture de la touche appuyée sur le keypad\n";
+        code += "  char key = keypad.getKey();\n\n";
+        code += "  // On vérifie si une touche a été appuyée\n";
+        code += "  if (key != NO_KEY) {\n";
+        code += "    // --- Début du code utilisateur utilisant 'key' et 'myServo' ---\n";
+        code += "    " + keypadUserCode + "\n";
+        code += "    // --- Fin du code utilisateur ---\n";
+        code += "  }\n";
+        code += "}\n\n";
+
+        code += "// Généré par l'outil HTML Keypad + Servo - Dr.A.BLORFAN 2013-2025\n";
+
+        document.getElementById("generatedCode").value = code;
+    }
+
+    function downloadCode() {
+        const code = document.getElementById("generatedCode").value;
+        if (!code.trim()) {
+            alert("Aucun code généré. Cliquez d'abord sur \"Générer le code .ino\".");
+            return;
+        }
+
+        const board = document.getElementById("boardSelect").value;
+        let filename = "keypad_servo_arduino.ino";
+        if (board === "esp32") filename = "keypad_servo_esp32.ino";
+        if (board === "microbit") filename = "keypad_servo_microbit.ino";
+
+        const blob = new Blob([code], { type: "text/plain" });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function clearAll() {
+        document.getElementById("keypadCodeInput").value = "";
+        document.getElementById("pinInput").value = "";
+        document.getElementById("generatedCode").value = "";
+    }
+
+    document.getElementById("btnGenerate").addEventListener("click", generateCode);
+    document.getElementById("btnDownload").addEventListener("click", downloadCode);
+    document.getElementById("btnClear").addEventListener("click", clearAll);
+</script>
+
+</body>
+</html>
